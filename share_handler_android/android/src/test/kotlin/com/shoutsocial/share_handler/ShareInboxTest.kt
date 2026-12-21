@@ -96,4 +96,43 @@ class ShareInboxTest {
         assertFalse(old.exists())
         assertTrue(fresh.exists())
     }
+
+    @Test
+    fun sharePlusFileInsideItsFolderIsAccepted() {
+        val dir = File(cacheDir, ShareInbox.SHARE_PLUS_DIR_NAME).apply { mkdirs() }
+        val card = File(dir, "moca-code.gif").apply { writeText("gif") }
+        assertEquals(card.canonicalPath,
+            ShareInbox.sharePlusFile(dir, listOf("cache", "moca-code.gif"))!!.path)
+    }
+
+    @Test
+    fun sharePlusUriOutsideItsFolderIsRefused() {
+        val dir = File(cacheDir, ShareInbox.SHARE_PLUS_DIR_NAME).apply { mkdirs() }
+        File(dir, "a.png").writeText("x")
+        File(cacheDir, "secret.db").writeText("private")
+        File(dir, "sub").mkdirs()
+        val cases = listOf(
+            listOf("cache", "..", "secret.db"),
+            listOf("cache", "sub", "..", "..", "secret.db"),
+            listOf("cache", "../secret.db"),
+            listOf("cache", "..\\secret.db"),
+            listOf("cache", "."),
+            listOf("cache", ""),
+            listOf("cache"),
+            listOf("files", "a.png"),
+            listOf("cache", "missing.png"),
+            listOf("cache", "sub"),
+        )
+        for (segments in cases) {
+            assertNull(segments.toString(), ShareInbox.sharePlusFile(dir, segments))
+        }
+    }
+
+    @Test
+    fun sharePlusSymlinkOutOfItsFolderIsRefused() {
+        val dir = File(cacheDir, ShareInbox.SHARE_PLUS_DIR_NAME).apply { mkdirs() }
+        val secret = File(cacheDir, "secret.db").apply { writeText("private") }
+        Files.createSymbolicLink(File(dir, "link.png").toPath(), secret.toPath())
+        assertNull(ShareInbox.sharePlusFile(dir, listOf("cache", "link.png")))
+    }
 }

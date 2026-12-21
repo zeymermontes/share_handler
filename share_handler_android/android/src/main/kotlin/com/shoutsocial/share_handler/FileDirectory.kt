@@ -15,7 +15,9 @@ import java.util.UUID
  *
  * Only `content://` URIs served by another app's provider are accepted, and
  * their content is always copied into the inbox; other schemes and this
- * app's own providers are ignored. The provider's display name is used as
+ * app's own providers are ignored, except share_plus's provider for a file
+ * inside its own cache folder (this app sharing into itself, see
+ * [isOwnSharePlusUri]). The provider's display name is used as
  * metadata only (see [ShareInbox.targetFor]).
  */
 object FileDirectory {
@@ -41,7 +43,7 @@ object FileDirectory {
         val ownPackage = context.packageName
         // Authorities are a single string or a ';'-separated list.
         if (authority.split(';').any { it == ownPackage || it.startsWith("$ownPackage.") }) {
-            return false
+            return isOwnSharePlusUri(context, uri)
         }
         val provider = try {
             context.packageManager.resolveContentProvider(authority, 0)
@@ -50,6 +52,18 @@ object FileDirectory {
         }
         if (provider != null && provider.packageName == ownPackage) return false
         return true
+    }
+
+    /**
+     * Whether [uri] is this app's own share_plus provider naming a regular
+     * file inside `cacheDir/share_plus` (where share_plus puts what this app
+     * shares). Any other URI of this app stays refused: it could reach
+     * private files through a crafted intent.
+     */
+    fun isOwnSharePlusUri(context: Context, uri: Uri): Boolean {
+        if (uri.authority != "${context.packageName}.flutter.share_provider") return false
+        val dir = File(context.cacheDir, ShareInbox.SHARE_PLUS_DIR_NAME)
+        return ShareInbox.sharePlusFile(dir, uri.pathSegments) != null
     }
 
     /**

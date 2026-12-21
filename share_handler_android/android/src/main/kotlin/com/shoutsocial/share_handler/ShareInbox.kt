@@ -83,6 +83,33 @@ object ShareInbox {
         }
     }
 
+    /** share_plus's folder in the cache, served by its own FileProvider. */
+    const val SHARE_PLUS_DIR_NAME = "share_plus"
+
+    /** The path name share_plus's provider gives [SHARE_PLUS_DIR_NAME]. */
+    const val SHARE_PLUS_PATH_NAME = "cache"
+
+    /**
+     * The file in [sharePlusDir] that a URI of share_plus's provider with
+     * [pathSegments] names, or null unless it is a regular file strictly
+     * inside it: the first segment is [SHARE_PLUS_PATH_NAME], no segment is
+     * empty, `.` or `..` or holds a separator, and the canonical path
+     * (symlinks resolved) stays inside.
+     */
+    fun sharePlusFile(sharePlusDir: File, pathSegments: List<String>): File? {
+        if (pathSegments.size < 2 || pathSegments[0] != SHARE_PLUS_PATH_NAME) return null
+        val rest = pathSegments.drop(1)
+        if (rest.any { it.isEmpty() || it == "." || it == ".." || it.contains('/') || it.contains('\\') || it.contains('\u0000') }) {
+            return null
+        }
+        return try {
+            val file = File(sharePlusDir, rest.joinToString(File.separator)).canonicalFile
+            if (isInside(sharePlusDir, file) && file.isFile) file else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     @Throws(IOException::class)
     fun isInside(dir: File, file: File): Boolean {
         val root = dir.canonicalPath + File.separator
